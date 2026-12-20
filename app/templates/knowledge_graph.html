@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Graph | Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/knowledge-graph.css">
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+<div class="page">
+    <header class="site-header">
+        <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+        <nav class="site-nav">
+            <a href="/">Home</a>
+            <a href="/dashboard">Analytics</a>
+            <a href="/episodes">Episode Explorer</a>
+            <a class="active" href="/knowledge-graph">Knowledge Graph</a>
+            <a href="/topics">Topic Insights</a>
+            <a href="/pipeline">Pipeline Monitor</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <p class="eyebrow">DISCOVER HIDDEN CONNECTIONS</p>
+        <h1>Knowledge Graph Explorer</h1>
+        <p>Explore entities and their relationships extracted from podcast transcripts.</p>
+    </section>
+
+    <section class="search-panel">
+        <label for="entity-query">Search for an entity</label>
+        <div class="search-row">
+            <input id="entity-query" type="search" placeholder="Try AI, Bitcoin, MIT…" autocomplete="off">
+            <button id="search-button">Search</button>
+        </div>
+        <div id="search-status" class="muted">Search the Gold-layer entity dataset.</div>
+        <div id="search-results" class="search-results"></div>
+    </section>
+
+    <section class="graph-layout">
+        <article class="panel graph-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="selected-name">Select an entity</h2>
+                    <p id="selected-meta" class="muted">Your graph will appear here.</p>
+                </div>
+                <label class="limit-control">
+                    Connections
+                    <select id="connection-limit">
+                        <option value="10">10</option>
+                        <option value="25" selected>25</option>
+                        <option value="50">50</option>
+                    </select>
+                </label>
+            </div>
+            <div id="graph">
+                <div class="graph-placeholder">Search for an entity to explore its connections.</div>
+            </div>
+            <p class="graph-hint">Tip: drag nodes to rearrange the graph. Click a node to explore its connections.</p>
+        </article>
+
+        <aside class="panel details-panel">
+            <h2>Relationships</h2>
+            <p id="relationship-status" class="muted">No entity selected.</p>
+            <div id="relationship-list"></div>
+        </aside>
+    </section>
+
+    <footer>
+        <span>Podcast Intelligence · Knowledge Graph</span>
+        <span>Real Gold-layer entity relationships</span>
+    </footer>
+</div>
+
+<script>
+    const queryInput = document.getElementById("entity-query");
+    const searchButton = document.getElementById("search-button");
+    const searchStatus = document.getElementById("search-status");
+    const searchResults = document.getElementById("search-results");
+    const graphContainer = document.getElementById("graph");
+    const selectedName = document.getElementById("selected-name");
+    const selectedMeta = document.getElementById("selected-meta");
+    const relationshipStatus = document.getElementById("relationship-status");
+    const relationshipList = document.getElementById("relationship-list");
+    const connectionLimit = document.getElementById("connection-limit");
+
+    let network = null;
+    let graphNodes = null;
+    let graphEdges = null;
+    let searchTimer = null;
+    let activeEntityId = null;
+
+    const typeColors = {
+        PERSON: "#a78bfa",
+        ORG: "#22d3ee",
+        GPE: "#f59e0b",
+        PRODUCT: "#f472b6"
+    };
+
+    function element(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    async function searchEntities() {
+        const q = queryInput.value.trim();
+        searchResults.replaceChildren();
+
+        if (!q) {
+            searchStatus.textContent = "Enter an entity name to search.";
+            return;
+        }
+
+        searchStatus.textContent = "Searching entities…";
+
+        try {
+            const params = new URLSearchParams({q, limit: "20"});
+            const response = await fetch(`/api/graph/entities?${params}`);
+            if (!response.ok) throw new Error("Entity search failed");
+
+            const data = await response.json();
+            searchStatus.textContent =
+                `${data.count.toLocaleString()} matching entities; showing up to 20.`;
+
+            if (!data.entities.length) {
+                searchResults.append(element("p", "muted", "No entities found."));
+                return;
+            }
+
+            data.entities.forEach(entity => {
+                const button = element("button", "entity-result");
+                button.type = "button";
+                button.append(element("strong", "", entity.entity_name));
+                button.append(element("span", "", `${entity.entity_type} · ID ${entity.entity_id}`));
+                button.addEventListener("click", () => loadGraph(entity.entity_id));
+                searchResults.append(button);
+            });
+        } catch (error) {
+            console.error(error);
+            searchStatus.textContent = "Could not search entities. Check the server.";
+        }
+    }
+
+    async function loadGraph(entityId) {
+        activeEntityId = Number(entityId);
+        selectedName.textContent = "Loading graph…";
+        relationshipList.replaceChildren();
+        relationshipStatus.textContent = "Loading relationships…";
+
+        try {
+            const limit = connectionLimit.value;
+            const response = await fetch(`/api/graph/entity/${entityId}?limit=${limit}`);
+            if (!response.ok) throw new Error(`Graph API returned ${response.status}`);
+
+            const data = await response.json();
+
+            selectedName.textContent = data.entity.entity_name;
+            selectedMeta.textContent =
+                `${data.entity.entity_type} · ${data.connection_count} connections · Entity ID ${data.entity.entity_id}`;
+
+            graphContainer.replaceChildren();
+
+            const nodes = data.nodes.map(node => ({
+                id: node.id,
+                label: node.label,
+                title: `${node.label}\nType: ${node.type}\nID: ${node.id}`,
+                color: node.selected
+                    ? {background: "#8b5cf6", border: "#c4b5fd"}
+                    : {background: typeColors[node.type] || "#64748b", border: "#e2e8f0"},
+                font: {color: "#f8fafc", size: node.selected ? 20 : 15},
+                size: node.selected ? 30 : 19,
+                borderWidth: node.selected ? 3 : 1
+            }));
+
+            const edges = data.edges.map(edge => ({
+                from: edge.from,
+                to: edge.to,
+                value: Math.max(1, edge.weight),
+                label: String(edge.weight),
+                title: `${edge.weight} co-occurrences`,
+                color: {color: "#64748b", highlight: "#a78bfa"},
+                font: {color: "#cbd5e1", size: 12, strokeWidth: 0},
+                smooth: {type: "continuous"}
+            }));
+
+            graphNodes = new vis.DataSet(nodes);
+            graphEdges = new vis.DataSet(edges);
+
+            network = new vis.Network(
+                graphContainer,
+                {nodes: graphNodes, edges: graphEdges},
+                {
+                    autoResize: true,
+                    interaction: {
+                        hover: true,
+                        navigationButtons: true,
+                        keyboard: true
+                    },
+                    physics: {
+                        stabilization: {iterations: 100},
+                        barnesHut: {
+                            gravitationalConstant: -5000,
+                            springLength: 150,
+                            springConstant: 0.04
+                        }
+                    },
+                    nodes: {
+                        shape: "dot",
+                        borderWidth: 1
+                    },
+                    edges: {
+                        scaling: {min: 1, max: 5}
+                    }
+                }
+            );
+
+            network.on("click", params => {
+                if (!params.nodes.length) return;
+                const clickedId = Number(params.nodes[0]);
+                if (clickedId !== activeEntityId) loadGraph(clickedId);
+            });
+
+            relationshipStatus.textContent =
+                `${data.connection_count} strongest connections shown`;
+
+            data.edges.forEach(edge => {
+                const target = data.nodes.find(node => node.id === edge.to);
+                if (!target) return;
+
+                const row = element("button", "relationship-row");
+                row.type = "button";
+                row.append(element("strong", "", target.label));
+
+                const count = element(
+                    "span",
+                    "relationship-count",
+                    `${edge.weight} co-occurrences`
+                );
+                row.append(count);
+                row.addEventListener("click", () => loadGraph(target.id));
+                relationshipList.append(row);
+            });
+
+        } catch (error) {
+            console.error(error);
+            selectedName.textContent = "Unable to load graph";
+            selectedMeta.textContent = "Check the API response and server logs.";
+            relationshipStatus.textContent = "Relationship data could not be loaded.";
+        }
+    }
+
+    searchButton.addEventListener("click", searchEntities);
+
+    queryInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") searchEntities();
+    });
+
+    queryInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(searchEntities, 300);
+    });
+
+    connectionLimit.addEventListener("change", () => {
+        if (activeEntityId !== null) loadGraph(activeEntityId);
+    });
+</script>
+</body>
+</html>

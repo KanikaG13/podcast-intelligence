@@ -1,0 +1,181 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guest Comparison | Podcast Intelligence</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/guest-comparison.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="page">
+
+    <header class="site-header">
+        <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+
+        <nav class="site-nav">
+            <a href="/">Home</a>
+            <a href="/dashboard">Analytics</a>
+            <a href="/ask">Ask the Podcast</a>
+            <a href="/episodes">Episode Explorer</a>
+            <a href="/knowledge-graph">Knowledge Graph</a>
+            <a href="/topics">Topic Insights</a>
+            <a class="active" href="/guest-comparison">Guest Comparison</a>
+            <a href="/pipeline">Pipeline Monitor</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <p class="eyebrow">EXPLORE PODCAST KNOWLEDGE</p>
+        <h1>Guest Comparison</h1>
+        <p>
+            Compare podcast guests through their episodes,
+            discussion topics, and knowledge networks.
+        </p>
+    </section>
+
+    <section class="panel selection-panel">
+
+        <h2>Choose two guests</h2>
+
+        <p class="muted">
+            Select two guests to explore their similarities
+            and differences.
+        </p>
+
+        <div class="guest-selectors">
+
+            <div class="guest-field">
+                <label for="guest-a">Guest A</label>
+                <select id="guest-a">
+                    <option value="">Loading guests...</option>
+                </select>
+            </div>
+
+            <div class="compare-symbol">VS</div>
+
+            <div class="guest-field">
+                <label for="guest-b">Guest B</label>
+                <select id="guest-b">
+                    <option value="">Loading guests...</option>
+                </select>
+            </div>
+
+        </div>
+
+        <button id="compare-button" disabled>
+            Compare Guests
+        </button>
+
+        <p id="compare-status" class="muted">
+            Loading guest information...
+        </p>
+
+    </section>
+
+    <section id="comparison-results" hidden>
+
+        <section class="kpis">
+
+            <article class="panel">
+                <span>Guest A Episodes</span>
+                <strong id="guest-a-episodes">—</strong>
+                <small>Podcast appearances</small>
+            </article>
+
+            <article class="panel">
+                <span>Guest B Episodes</span>
+                <strong id="guest-b-episodes">—</strong>
+                <small>Podcast appearances</small>
+            </article>
+
+            <article class="panel">
+                <span>Common Topics</span>
+                <strong id="common-topics">—</strong>
+                <small>Shared discussion topics</small>
+            </article>
+
+            <article class="panel">
+                <span>Topic Similarity</span>
+                <strong id="topic-similarity">—</strong>
+                <small>Jaccard similarity</small>
+            </article>
+
+        </section>
+
+        <section class="guest-profiles">
+
+            <article class="panel">
+                <h2 id="guest-a-name">Guest A</h2>
+                <div id="guest-a-profile"></div>
+            </article>
+
+            <article class="panel">
+                <h2 id="guest-b-name">Guest B</h2>
+                <div id="guest-b-profile"></div>
+            </article>
+
+        </section>
+
+        <section class="panel">
+            <h2>Topic Comparison</h2>
+            <p class="muted">
+                Compare the most relevant topics associated
+                with each guest.
+            </p>
+
+            <div class="chart-container">
+                <canvas id="topic-chart"></canvas>
+            </div>
+        </section>
+
+        <section class="comparison-grid">
+
+            <article class="panel">
+                <h2>Common Topics</h2>
+                <div id="common-topic-list"></div>
+            </article>
+
+            <article class="panel">
+                <h2>Unique Topics</h2>
+
+                <h3 id="unique-a-heading">Guest A</h3>
+                <div id="unique-topic-a"></div>
+
+                <h3 id="unique-b-heading">Guest B</h3>
+                <div id="unique-topic-b"></div>
+            </article>
+
+        </section>
+
+        <section class="comparison-grid">
+
+            <article class="panel">
+                <h2 id="entity-a-heading">Guest A Entities</h2>
+                <div id="entity-list-a"></div>
+            </article>
+
+            <article class="panel">
+                <h2 id="entity-b-heading">Guest B Entities</h2>
+                <div id="entity-list-b"></div>
+            </article>
+
+        </section>
+
+    </section>
+
+    <footer>
+        <span>Podcast Intelligence · Guest Comparison</span>
+        <span>Source: Silver and Gold datasets</span>
+    </footer>
+
+</div>
+
+<script src="/static/guest-comparison.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,337 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Topic Insights | Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/topics.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="page">
+    <header class="site-header">
+        <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+        <nav class="site-nav">
+            <a href="/">Home</a>
+            <a href="/dashboard">Analytics</a>
+            <a href="/episodes">Episode Explorer</a>
+            <a href="/knowledge-graph">Knowledge Graph</a>
+            <a class="active" href="/topics">Topic Insights</a>
+            <a href="/pipeline">Pipeline Monitor</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <p class="eyebrow">EXPLORE THE IDEAS</p>
+        <h1>Topic Insights</h1>
+        <p>Discover topics, compare their scores, and find conversations across podcast episodes.</p>
+    </section>
+
+    <section class="kpis">
+        <article class="panel">
+            <span>Unique topics</span>
+            <strong id="unique-topics">—</strong>
+            <small>Distinct topic labels</small>
+        </article>
+        <article class="panel">
+            <span>Topic records</span>
+            <strong id="topic-records">—</strong>
+            <small>Gold-layer records</small>
+        </article>
+        <article class="panel">
+            <span>Average score</span>
+            <strong id="average-score">—</strong>
+            <small>Across all topic records</small>
+        </article>
+    </section>
+
+    <section class="panel search-panel">
+        <label for="topic-search">Find a topic</label>
+        <div class="search-row">
+            <input id="topic-search" type="search"
+                   placeholder="Try ethereum, symmetry, rna…"
+                   autocomplete="off">
+            <button id="search-button">Search</button>
+        </div>
+        <p id="search-status" class="muted">Loading topic data…</p>
+        <div id="topic-results" class="topic-results"></div>
+        <div class="pagination">
+            <button id="previous" disabled>Previous</button>
+            <span id="page-label">Page 1</span>
+            <button id="next" disabled>Next</button>
+        </div>
+    </section>
+
+    <section class="charts">
+        <article class="panel chart-panel">
+            <h2>Topics by episode coverage</h2>
+            <p class="muted">Topics appearing in the most episodes in the current dataset.</p>
+            <div class="chart-container"><canvas id="frequency-chart"></canvas></div>
+        </article>
+        <article class="panel chart-panel">
+            <h2>Average topic scores</h2>
+            <p class="muted">Compare the stored scores of the displayed topics.</p>
+            <div class="chart-container"><canvas id="score-chart"></canvas></div>
+        </article>
+    </section>
+
+    <section class="panel episodes-panel">
+        <h2 id="episode-heading">Episodes for selected topic</h2>
+        <p id="episode-status" class="muted">Choose a topic above to discover matching episodes.</p>
+        <div id="episode-results" class="episode-results"></div>
+    </section>
+
+    <footer>
+        <span>Podcast Intelligence · Topic Insights</span>
+        <span>Source: Gold topics dataset</span>
+    </footer>
+</div>
+
+<script>
+    const searchInput = document.getElementById("topic-search");
+    const topicResults = document.getElementById("topic-results");
+    const searchStatus = document.getElementById("search-status");
+    const pageLabel = document.getElementById("page-label");
+    const previousButton = document.getElementById("previous");
+    const nextButton = document.getElementById("next");
+    const episodeResults = document.getElementById("episode-results");
+    const episodeHeading = document.getElementById("episode-heading");
+    const episodeStatus = document.getElementById("episode-status");
+
+    let page = 0;
+    const pageSize = 20;
+    let allTopics = [];
+    let selectedTopic = "";
+    let frequencyChart = null;
+    let scoreChart = null;
+    let requestSequence = 0;
+
+    const numberFormat = value => Number(value).toLocaleString();
+
+    function makeElement(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    async function loadSummary() {
+        try {
+            const response = await fetch("/api/topics?limit=3000");
+            if (!response.ok) throw new Error("Topic API failed");
+
+            const data = await response.json();
+            allTopics = data.topics;
+
+            document.getElementById("unique-topics").textContent =
+                numberFormat(data.count);
+
+            document.getElementById("topic-records").textContent =
+                numberFormat(data.total_records);
+
+            const weighted = allTopics.reduce(
+                (sum, item) => sum + (item.average_score || 0) * item.records,
+                0
+            );
+
+            document.getElementById("average-score").textContent =
+                data.total_records
+                    ? (weighted / data.total_records).toFixed(4)
+                    : "—";
+
+            renderTopics();
+            renderCharts(allTopics.slice(0, 10));
+            searchStatus.textContent =
+                `${numberFormat(data.count)} unique topics available.`;
+        } catch (error) {
+            console.error(error);
+            searchStatus.textContent = "Could not load topics. Check the server.";
+        }
+    }
+
+    async function searchTopics() {
+        page = 0;
+        const q = searchInput.value.trim();
+        const sequence = ++requestSequence;
+        searchStatus.textContent = "Searching topics…";
+
+        try {
+            const params = new URLSearchParams({limit: "200"});
+            if (q) params.set("q", q);
+
+            const response = await fetch(`/api/topics?${params}`);
+            if (!response.ok) throw new Error("Topic search failed");
+            const data = await response.json();
+
+            if (sequence !== requestSequence) return;
+
+            allTopics = data.topics;
+            searchStatus.textContent =
+                `${numberFormat(data.count)} matching topics. Select one to see its episodes.`;
+            renderTopics();
+            renderCharts(allTopics.slice(0, 10));
+        } catch (error) {
+            console.error(error);
+            searchStatus.textContent = "Topic search failed.";
+        }
+    }
+
+    function renderTopics() {
+        topicResults.replaceChildren();
+
+        const totalPages = Math.max(1, Math.ceil(allTopics.length / pageSize));
+        page = Math.min(page, totalPages - 1);
+        const start = page * pageSize;
+
+        allTopics.slice(start, start + pageSize).forEach(topic => {
+            const button = makeElement("button", "topic-card");
+            button.type = "button";
+
+            const name = makeElement("strong", "", topic.topic);
+            const details = makeElement(
+                "span", "",
+                `${topic.episodes} episodes · ${topic.records} records`
+            );
+            const score = makeElement(
+                "span", "topic-score",
+                `Average score: ${topic.average_score == null ? "—" : topic.average_score.toFixed(4)}`
+            );
+
+            button.append(name, details, score);
+
+            if (selectedTopic.toLowerCase() === topic.topic.toLowerCase()) {
+                button.classList.add("selected");
+            }
+
+            button.addEventListener("click", () => loadTopicEpisodes(topic.topic));
+            topicResults.append(button);
+        });
+
+        pageLabel.textContent = `Page ${page + 1} of ${totalPages}`;
+        previousButton.disabled = page === 0;
+        nextButton.disabled = page >= totalPages - 1;
+    }
+
+    function renderCharts(topics) {
+        const labels = topics.map(item => item.topic);
+        const coverage = topics.map(item => item.episodes);
+        const scores = topics.map(item => item.average_score);
+
+        if (frequencyChart) frequencyChart.destroy();
+        if (scoreChart) scoreChart.destroy();
+
+        const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: "y",
+            plugins: {
+                legend: {display: false}
+            },
+            scales: {
+                x: {
+                    ticks: {color: "#a6abc5"},
+                    grid: {color: "#292d43"}
+                },
+                y: {
+                    ticks: {color: "#e2e5f5"},
+                    grid: {display: false}
+                }
+            }
+        };
+
+        frequencyChart = new Chart(document.getElementById("frequency-chart"), {
+            type: "bar",
+            data: {
+                labels,
+                datasets: [{
+                    label: "Episodes",
+                    data: coverage,
+                    backgroundColor: "#8b5cf6",
+                    borderRadius: 5
+                }]
+            },
+            options: commonOptions
+        });
+
+        scoreChart = new Chart(document.getElementById("score-chart"), {
+            type: "bar",
+            data: {
+                labels,
+                datasets: [{
+                    label: "Average score",
+                    data: scores,
+                    backgroundColor: "#22d3ee",
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    ...commonOptions.scales,
+                    x: {
+                        ...commonOptions.scales.x,
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    async function loadTopicEpisodes(topic) {
+        selectedTopic = topic;
+        episodeHeading.textContent = `Episodes about ${topic}`;
+        episodeStatus.textContent = "Loading matching episodes…";
+        episodeResults.replaceChildren();
+        renderTopics();
+
+        try {
+            const response = await fetch(
+                `/api/topics/${encodeURIComponent(topic)}/episodes?limit=200`
+            );
+            if (!response.ok) throw new Error("Topic episodes API failed");
+
+            const data = await response.json();
+            episodeStatus.textContent =
+                `${data.count} matching topic records, ordered by score.`;
+
+            data.episodes.forEach(episode => {
+                const card = makeElement("article", "episode-card");
+                card.append(makeElement("strong", "", episode.title));
+                card.append(makeElement(
+                    "span", "muted",
+                    `Episode ${episode.episode_id} · Score ${Number(episode.score).toFixed(4)}`
+                ));
+
+                const link = makeElement("a", "", "Explore transcript →");
+                link.href = `/episodes?episode_id=${episode.episode_id}`;
+                card.append(link);
+                episodeResults.append(card);
+            });
+        } catch (error) {
+            console.error(error);
+            episodeStatus.textContent = "Could not load episodes for this topic.";
+        }
+    }
+
+    document.getElementById("search-button").addEventListener("click", searchTopics);
+    searchInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") searchTopics();
+    });
+    previousButton.addEventListener("click", () => {
+        if (page > 0) {
+            page--;
+            renderTopics();
+        }
+    });
+    nextButton.addEventListener("click", () => {
+        if ((page + 1) * pageSize < allTopics.length) {
+            page++;
+            renderTopics();
+        }
+    });
+
+    loadSummary();
+</script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <header class="site-header">
+        <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+
+        <button
+            class="nav-toggle"
+            id="nav-toggle"
+            type="button"
+            aria-label="Toggle navigation"
+            aria-expanded="false"
+        >
+            ☰
+        </button>
+
+        <nav class="site-nav" id="site-nav">
+            <a class="nav-link active" href="/">Home</a>
+            <a class="nav-link" href="/dashboard">Analytics</a>
+            <a class="nav-link" href="/ask">Ask the Podcast</a>
+            <a class="nav-link" href="/episodes">Episode Explorer</a>
+            <a class="nav-link" href="/knowledge-graph">Knowledge Graph</a>
+            <a class="nav-link" href="/topics">Topic Insights</a>
+            <a class="nav-link" href="/guest-comparison">Guest Comparison</a>
+            <a class="nav-link" href="/pipeline">Pipeline Monitor</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <p class="eyebrow">YOUR PODCAST KNOWLEDGE ENGINE</p>
+            <h1>Find the <span>conversation</span><br>that matters.</h1>
+            <p class="subtitle">
+                Search ideas, discoveries, and discussions across hundreds
+                of podcast episodes using natural language.
+            </p>
+
+            <form id="search-form" class="search-form">
+                <span class="search-icon">⌕</span>
+                <input
+                    id="query"
+                    type="search"
+                    placeholder="e.g. How does artificial intelligence work?"
+                    minlength="2"
+                    maxlength="500"
+                    required
+                >
+                <button id="search-button" type="submit">Search ↗</button>
+            </form>
+
+            <div class="topic-filter">
+                <label for="topic">Filter by topic (optional)</label>
+                <input
+                    id="topic"
+                    type="text"
+                    placeholder="e.g. ethereum, rna, symmetry"
+                    maxlength="100"
+                >
+                <button id="clear-topic" type="button">Clear topic</button>
+            </div>
+
+            <div class="suggestions">
+                <span>Try:</span>
+                <button type="button" class="suggestion">Artificial intelligence</button>
+                <button type="button" class="suggestion">Space and the universe</button>
+                <button type="button" class="suggestion">Human psychology</button>
+            </div>
+        </section>
+
+        <section class="results-section">
+            <div class="results-header">
+                <div>
+                    <p class="eyebrow">DISCOVER</p>
+                    <h2 id="results-title">Explore the conversations</h2>
+                </div>
+                <span id="result-count" class="result-count"></span>
+            </div>
+
+            <p id="message" class="message">
+                Enter a topic or question above to search the podcast transcripts.
+            </p>
+            <div id="results" class="results"></div>
+        </section>
+    </main>
+
+    <footer>
+        <span>Podcast Intelligence</span>
+        <span>Powered by semantic search · 803K transcript segments indexed</span>
+    </footer>
+
+    <script>
+        const form = document.getElementById("search-form");
+        const queryInput = document.getElementById("query");
+        const searchButton = document.getElementById("search-button");
+        const resultsContainer = document.getElementById("results");
+        const message = document.getElementById("message");
+        const resultCount = document.getElementById("result-count");
+        const resultsTitle = document.getElementById("results-title");
+        const topicInput = document.getElementById("topic");
+        const clearTopicButton = document.getElementById("clear-topic");
+
+        function makeElement(tag, className, text) {
+            const element = document.createElement(tag);
+            element.className = className;
+            element.textContent = text ?? "";
+            return element;
+        }
+
+        function renderResults(items) {
+            resultsContainer.replaceChildren();
+
+            for (const item of items) {
+                const card = makeElement("article", "result-card");
+                const top = makeElement("div", "card-top");
+                top.append(
+                    makeElement("span", "episode-label", "PODCAST EPISODE"),
+                    makeElement("span", "score", `${Math.round(item.similarity * 100)}% match`)
+                );
+
+                const title = makeElement("h3", "episode-title", item.title);
+                const guest = makeElement(
+                    "p", "guest",
+                    `Guest: ${item.guest || "Unknown guest"}`
+                );
+                const excerpt = makeElement("p", "excerpt", item.text);
+                const bottom = makeElement("div", "card-bottom");
+
+                bottom.append(
+                    makeElement(
+                        "span", "timestamp",
+                        `▶ ${item.start || "Timestamp unavailable"}`
+                    ),
+                    makeElement(
+                        "span", "episode-id",
+                        `Episode ${item.episode_id}`
+                    )
+                );
+
+                card.append(top, title, guest, excerpt, bottom);
+                resultsContainer.append(card);
+            }
+        }
+
+        async function search(query) {
+            const cleanQuery = query.trim();
+
+            if (cleanQuery.length < 2) {
+                message.textContent = "Please enter at least two characters.";
+                return;
+            }
+
+            searchButton.disabled = true;
+            searchButton.textContent = "Searching…";
+            resultsContainer.replaceChildren();
+            resultCount.textContent = "";
+            message.textContent = "Searching across podcast transcripts…";
+            resultsTitle.textContent = `Results for “${cleanQuery}”`;
+
+            try {
+                const params = new URLSearchParams({
+                    q: cleanQuery,
+                    limit: "10"
+                });
+
+                const selectedTopic = topicInput.value.trim();
+                if (selectedTopic) {
+                    params.set("topic", selectedTopic);
+                }
+
+                const response = await fetch(`/api/search?${params}`);
+
+                if (!response.ok) {
+                    throw new Error(`Search request failed (${response.status})`);
+                }
+
+                const data = await response.json();
+                renderResults(data.results);
+
+                resultCount.textContent =
+                    `${data.count} result${data.count === 1 ? "" : "s"}`;
+
+                message.textContent = data.count
+                    ? "Ranked by semantic relevance to your query."
+                    : "No results found. Try a different question or topic.";
+            } catch (error) {
+                message.textContent =
+                    "Unable to complete the search. Please check that the server is running.";
+                console.error(error);
+            } finally {
+                searchButton.disabled = false;
+                searchButton.textContent = "Search ↗";
+            }
+        }
+
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            search(queryInput.value);
+        });
+
+        document.querySelectorAll(".suggestion").forEach((button) => {
+            button.addEventListener("click", () => {
+                queryInput.value = button.textContent;
+                search(queryInput.value);
+            });
+        });
+
+        clearTopicButton.addEventListener("click", () => {
+            topicInput.value = "";
+            if (queryInput.value.trim().length >= 2) {
+                search(queryInput.value);
+            }
+        });
+    </script>
+
+    <script>
+        const navToggle = document.getElementById("nav-toggle");
+        const siteNav = document.getElementById("site-nav");
+
+        navToggle.addEventListener("click", () => {
+            const isOpen = siteNav.classList.toggle("open");
+            navToggle.setAttribute("aria-expanded", String(isOpen));
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard | Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="page">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">PODCAST INTELLIGENCE PLATFORM</p>
+                <h1>Analytics Dashboard</h1>
+                <p class="subtitle">Explore your podcast transcript data, topics and knowledge graph.</p>
+            </div>
+            <a class="back-link" href="/">← Semantic Search</a>
+        </header>
+
+        <div id="status" class="status">Loading live analytics…</div>
+
+        <section class="kpi-grid">
+            <article class="kpi-card">
+                <span>Total Episodes</span>
+                <strong id="episodes">—</strong>
+                <small>Processed episodes</small>
+            </article>
+            <article class="kpi-card">
+                <span>Transcript Segments</span>
+                <strong id="segments">—</strong>
+                <small>Searchable transcript chunks</small>
+            </article>
+            <article class="kpi-card">
+                <span>Unique Topics</span>
+                <strong id="topics">—</strong>
+                <small>Extracted topic labels</small>
+            </article>
+            <article class="kpi-card">
+                <span>Entities</span>
+                <strong id="entities">—</strong>
+                <small>People, organisations and more</small>
+            </article>
+            <article class="kpi-card">
+                <span>Episode Mentions</span>
+                <strong id="mentions">—</strong>
+                <small>Entity mention records</small>
+            </article>
+            <article class="kpi-card">
+                <span>Relationships</span>
+                <strong id="relationships">—</strong>
+                <small>Entity co-occurrence records</small>
+            </article>
+        </section>
+
+        <section class="chart-grid">
+            <article class="panel">
+                <h2>Top Topics</h2>
+                <p class="panel-subtitle">Topics with the most records in the current dataset</p>
+                <div class="chart-container">
+                    <canvas id="topicsChart"></canvas>
+                </div>
+            </article>
+
+            <article class="panel">
+                <h2>Entity Type Distribution</h2>
+                <p class="panel-subtitle">Extracted entity categories</p>
+                <div class="chart-container doughnut-container">
+                    <canvas id="entitiesChart"></canvas>
+                </div>
+            </article>
+
+            <article class="panel relationship-panel">
+                <h2>Strongest Entity Relationships</h2>
+                <p class="panel-subtitle">Pairs with the highest co-occurrence counts</p>
+                <div class="chart-container">
+                    <canvas id="relationshipsChart"></canvas>
+                </div>
+            </article>
+        </section>
+
+        <footer>
+            <span>Podcast Intelligence · Analytics</span>
+            <span id="updated">Not yet refreshed</span>
+        </footer>
+    </div>
+
+    <script>
+        let charts = [];
+
+        function formatNumber(value) {
+            return Number(value).toLocaleString("en-US");
+        }
+
+        function createChart(elementId, config) {
+            const chart = new Chart(
+                document.getElementById(elementId),
+                config
+            );
+            charts.push(chart);
+            return chart;
+        }
+
+        async function loadDashboard() {
+            const status = document.getElementById("status");
+            status.textContent = "Loading analytics from your datasets…";
+            status.className = "status";
+
+            try {
+                const response = await fetch("/api/analytics");
+
+                if (!response.ok) {
+                    throw new Error(`API returned ${response.status}`);
+                }
+
+                const data = await response.json();
+                const kpis = data.kpis;
+
+                document.getElementById("episodes").textContent =
+                    formatNumber(kpis.episodes);
+                document.getElementById("segments").textContent =
+                    formatNumber(kpis.transcript_segments);
+                document.getElementById("topics").textContent =
+                    formatNumber(kpis.unique_topics);
+                document.getElementById("entities").textContent =
+                    formatNumber(kpis.entities);
+                document.getElementById("mentions").textContent =
+                    formatNumber(kpis.episode_mentions);
+                document.getElementById("relationships").textContent =
+                    formatNumber(kpis.relationships);
+
+                charts.forEach(chart => chart.destroy());
+                charts = [];
+
+                createChart("topicsChart", {
+                    type: "bar",
+                    data: {
+                        labels: data.top_topics.map(item => item.topic),
+                        datasets: [{
+                            label: "Topic records",
+                            data: data.top_topics.map(item => item.records),
+                            backgroundColor: "#8b5cf6",
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: "y",
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, color: "#a6abc5" },
+                                grid: { color: "#292d43" }
+                            },
+                            y: {
+                                ticks: { color: "#d6d8e7" },
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+
+                createChart("entitiesChart", {
+                    type: "doughnut",
+                    data: {
+                        labels: data.entity_types.map(item => item.type),
+                        datasets: [{
+                            data: data.entity_types.map(item => item.count),
+                            backgroundColor: [
+                                "#8b5cf6", "#22d3ee", "#f59e0b", "#f472b6"
+                            ],
+                            borderColor: "#171a2b",
+                            borderWidth: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: {
+                                    color: "#d6d8e7",
+                                    padding: 18
+                                }
+                            }
+                        }
+                    }
+                });
+
+                createChart("relationshipsChart", {
+                    type: "bar",
+                    data: {
+                        labels: data.top_relationships.map(item => item.pair),
+                        datasets: [{
+                            label: "Co-occurrence count",
+                            data: data.top_relationships.map(item => item.count),
+                            backgroundColor: "#22d3ee",
+                            borderRadius: 5
+                        }]
+                    },
+                    options: {
+                        indexAxis: "y",
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, color: "#a6abc5" },
+                                grid: { color: "#292d43" }
+                            },
+                            y: {
+                                ticks: { color: "#d6d8e7" },
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+
+                status.textContent = "Analytics loaded successfully";
+                status.className = "status success";
+                document.getElementById("updated").textContent =
+                    "Last refreshed: " + new Date().toLocaleTimeString();
+
+            } catch (error) {
+                console.error("Dashboard error:", error);
+                status.textContent =
+                    "Could not load analytics. Check that the API server is running.";
+                status.className = "status error";
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>

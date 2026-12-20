@@ -1,0 +1,148 @@
+
+.guest-selectors {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 24px;
+    align-items: end;
+    margin: 28px 0;
+}
+
+.guest-field {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.guest-field label {
+    color: #c4b5fd;
+    font-weight: 600;
+}
+
+.guest-field select {
+    width: 100%;
+    padding: 15px;
+    border: 1px solid #39334f;
+    border-radius: 10px;
+    background: #171426;
+    color: #f5f3ff;
+    font-size: 15px;
+}
+
+.compare-symbol {
+    color: #a78bfa;
+    font-weight: 800;
+    padding-bottom: 14px;
+}
+
+#compare-button {
+    padding: 13px 28px;
+    border: none;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #7c3aed, #5b21b6);
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#compare-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#compare-button:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.guest-profiles,
+.comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin: 24px 0;
+}
+
+.guest-profiles .panel,
+.comparison-grid .panel {
+    min-width: 0;
+}
+
+.profile-episode {
+    padding: 12px;
+    margin: 10px 0;
+    border: 1px solid #39334f;
+    border-radius: 9px;
+    background: rgba(124, 58, 237, 0.06);
+}
+
+.profile-episode h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+}
+
+.profile-episode small,
+.muted {
+    color: #a5a0b5;
+}
+
+.topic-item,
+.entity-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(148, 130, 190, 0.16);
+}
+
+.topic-item:last-child,
+.entity-item:last-child {
+    border-bottom: none;
+}
+
+.topic-item span,
+.entity-item span {
+    overflow-wrap: anywhere;
+}
+
+.topic-score {
+    color: #c4b5fd;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.entity-type {
+    color: #a78bfa;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.chart-container {
+    position: relative;
+    height: 340px;
+    margin-top: 20px;
+}
+
+#comparison-results {
+    margin-top: 28px;
+}
+
+#comparison-results h3 {
+    margin-top: 20px;
+}
+
+@media (max-width: 760px) {
+    .guest-selectors,
+    .guest-profiles,
+    .comparison-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .compare-symbol {
+        text-align: center;
+        padding: 0;
+    }
+
+    .chart-container {
+        height: 280px;
+    }
+}

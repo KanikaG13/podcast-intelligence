@@ -1,0 +1,426 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pipeline Monitor | Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/pipeline.css">
+</head>
+<body>
+<div class="page">
+    <header class="site-header">
+        <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+        <nav class="site-nav">
+            <a href="/">Home</a>
+            <a href="/dashboard">Analytics</a>
+            <a href="/episodes">Episode Explorer</a>
+            <a href="/knowledge-graph">Knowledge Graph</a>
+            <a href="/topics">Topic Insights</a>
+            <a class="active" href="/pipeline">Pipeline Monitor</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <p class="eyebrow">DATA ENGINEERING OBSERVABILITY</p>
+        <h1>Pipeline Monitor</h1>
+        <p>Inspect Bronze, Silver and Gold datasets and your Airflow pipeline artifacts.</p>
+        <div class="refresh-row">
+            <span id="status">Loading pipeline metadata…</span>
+            <button id="refresh">Refresh data</button>
+        </div>
+    </section>
+
+    <section class="kpis">
+        <article class="panel">
+            <span>Layers available</span>
+            <strong id="layers">—</strong>
+            <small>Bronze · Silver · Gold</small>
+        </article>
+        <article class="panel">
+            <span>Datasets found</span>
+            <strong id="datasets">—</strong>
+            <small>Parquet dataset folders</small>
+        </article>
+        <article class="panel">
+            <span>Parquet read errors</span>
+            <strong id="errors">—</strong>
+            <small>Metadata inspection errors</small>
+        </article>
+        <article class="panel">
+            <span>Airflow DAG files</span>
+            <strong id="dags">—</strong>
+            <small>Python files in the DAG folder</small>
+        </article>
+    </section>
+
+    <section class="panel">
+        <h2>Data layer overview</h2>
+        <p class="muted">
+            Counts are shown separately by layer. The same logical data may exist in multiple layers.
+        </p>
+        <div id="layer-cards" class="layer-grid"></div>
+    </section>
+
+    <section class="panel dataset-section">
+        <div class="section-heading">
+            <div>
+                <h2>Dataset inventory</h2>
+                <p class="muted">Inspect row counts, files, empty parts and last modification time.</p>
+            </div>
+            <select id="layer-filter" aria-label="Filter by layer">
+                <option value="all">All layers</option>
+                <option value="bronze">Bronze</option>
+                <option value="silver">Silver</option>
+                <option value="gold">Gold</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Layer / Dataset</th>
+                        <th>Status</th>
+                        <th>Rows</th>
+                        <th>Parquet files</th>
+                        <th>Empty files</th>
+                        <th>Last modified (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody id="dataset-table">
+                    <tr><td colspan="6">Loading datasets…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel airflow-section">
+        <h2>Airflow artifacts</h2>
+        <p class="muted">
+            This section verifies DAG files and log directories on disk.
+            It does not claim that a DAG is currently running or succeeded.
+        </p>
+        <div id="airflow-info"></div>
+        <h2>Airflow DAG Run History</h2>
+        <p class="muted">
+            Live execution status retrieved from the Airflow API.
+        </p>
+        <div id="airflow-runs">
+            <p class="muted">Loading Airflow run history…</p>
+        </div>
+    </section>
+
+    <footer>
+        <span>Podcast Intelligence · Pipeline Monitor</span>
+        <span id="generated">Waiting for refresh</span>
+    </footer>
+</div>
+
+<script>
+    let pipelineData = null;
+
+    const fmt = value => Number(value || 0).toLocaleString();
+
+    function el(tag, className, content) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (content !== undefined) node.textContent = content;
+        return node;
+    }
+
+    function formatDate(value) {
+        if (!value) return "Not available";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+            ? "Not available"
+            : date.toLocaleString() + " (" +
+                date.toISOString().replace("T", " ").slice(0, 19) + " UTC)";
+    }
+
+    function renderLayers() {
+        const container = document.getElementById("layer-cards");
+        container.replaceChildren();
+
+        for (const name of ["bronze", "silver", "gold"]) {
+            const layer = pipelineData.layers[name];
+            const card = el("article", "layer-card");
+            const heading = el("div", "layer-heading");
+            heading.append(
+                el("h3", "", name.charAt(0).toUpperCase() + name.slice(1)),
+                el("span", "pill " + (layer.dataset_count ? "good" : "warn"),
+                    layer.dataset_count ? "Available" : "No datasets")
+            );
+
+            card.append(
+                heading,
+                el("strong", "layer-number", fmt(layer.dataset_rows) + " rows"),
+                el("p", "muted", `${layer.dataset_count} dataset folders`),
+                el("p", "layer-path", layer.path)
+            );
+            container.append(card);
+        }
+    }
+
+    function renderDatasets() {
+        const body = document.getElementById("dataset-table");
+        const filter = document.getElementById("layer-filter").value;
+        body.replaceChildren();
+
+        let count = 0;
+
+        for (const name of ["bronze", "silver", "gold"]) {
+            if (filter !== "all" && filter !== name) continue;
+
+            for (const dataset of pipelineData.layers[name].datasets) {
+                count++;
+                const row = document.createElement("tr");
+
+                const label = el("td");
+                label.append(
+                    el("strong", "", `${name.toUpperCase()} / ${dataset.name}`),
+                    el("div", "muted path", dataset.path)
+                );
+
+                const status = el("td");
+                status.append(el(
+                    "span",
+                    "pill " + (
+                        dataset.status === "available" ? "good" :
+                        dataset.status === "error" ? "bad" : "warn"
+                    ),
+                    dataset.status
+                ));
+
+                row.append(
+                    label,
+                    status,
+                    el("td", "numeric", fmt(dataset.rows)),
+                    el("td", "numeric", fmt(dataset.parquet_files)),
+                    el("td", "numeric", fmt(dataset.empty_files)),
+                    el("td", "date-cell", formatDate(dataset.latest_modified_utc))
+                );
+
+                body.append(row);
+
+                if (dataset.errors && dataset.errors.length) {
+                    const errorRow = document.createElement("tr");
+                    const errorCell = el("td", "error-detail");
+                    errorCell.colSpan = 6;
+                    errorCell.textContent = dataset.errors
+                        .map(error => `${error.file}: ${error.error}`)
+                        .join(" | ");
+                    errorRow.append(errorCell);
+                    body.append(errorRow);
+                }
+            }
+        }
+
+        if (!count) {
+            const row = document.createElement("tr");
+            row.append(el("td", "", "No datasets found for this filter."));
+            row.firstChild.colSpan = 6;
+            body.append(row);
+        }
+    }
+
+    function renderAirflow() {
+        const container = document.getElementById("airflow-info");
+        container.replaceChildren();
+
+        const airflow = pipelineData.airflow;
+        const summary = el("div", "airflow-summary");
+
+        summary.append(
+            el("div", "airflow-stat",
+                `DAG folder: ${airflow.dags_directory_exists ? "Found" : "Missing"}`),
+            el("div", "airflow-stat",
+                `Log folder: ${airflow.log_directory_exists ? "Found" : "Missing"}`)
+        );
+        container.append(summary);
+
+        const heading = el("h3", "", "DAG files");
+        container.append(heading);
+
+        if (!airflow.dag_files.length) {
+            container.append(el("p", "muted", "No DAG Python files were found."));
+        } else {
+            const list = el("div", "dag-list");
+
+            airflow.dag_files.forEach(dag => {
+                const item = el("article", "dag-item");
+                item.append(
+                    el("strong", "", dag.name),
+                    el("span", "muted", `Modified ${formatDate(dag.modified_utc)}`)
+                );
+                list.append(item);
+            });
+
+            container.append(list);
+        }
+
+        container.append(el("h3", "", "Log directories"));
+        if (!airflow.log_directories.length) {
+            container.append(el("p", "muted", "No log directories found."));
+        } else {
+            const tags = el("div", "tags");
+            airflow.log_directories.forEach(name =>
+                tags.append(el("span", "tag", name))
+            );
+            container.append(tags);
+        }
+    }
+
+
+    function renderAirflowRuns() {
+        const container = document.getElementById("airflow-runs");
+        container.replaceChildren();
+
+        const data = pipelineData.airflow_runs;
+
+        if (!data || data.status !== "available") {
+            container.append(
+                el(
+                    "p",
+                    "muted",
+                    data?.message || "Airflow run history is unavailable."
+                )
+            );
+            return;
+        }
+
+        if (!data.dags || data.dags.length === 0) {
+            container.append(
+                el("p", "muted", "No Airflow DAG run history was returned.")
+            );
+            return;
+        }
+
+        data.dags.forEach(dag => {
+            const card = el("article", "dag-item");
+            const latest = dag.latest_run;
+            const successful = dag.last_successful_run;
+
+            card.append(
+                el("h3", "", dag.dag_id),
+                el(
+                    "span",
+                    "pill " + (
+                        latest?.state === "success" ? "good" :
+                        latest?.state === "failed" ? "bad" : "warn"
+                    ),
+                    latest?.state || "No runs"
+                ),
+                el(
+                    "p",
+                    "muted",
+                    "Latest run: " +
+                    (latest?.dag_run_id || "No runs recorded")
+                ),
+                el(
+                    "p",
+                    "muted",
+                    "Started: " +
+                    (formatDate(latest?.start_date) || "N/A")
+                ),
+                el(
+                    "p",
+                    "muted",
+                    "Ended: " +
+                    (formatDate(latest?.end_date) || "N/A")
+                ),
+                el(
+                    "p",
+                    "muted",
+                    "Last successful run: " +
+                    (successful?.dag_run_id || "None recorded")
+                )
+            );
+
+            const runs = dag.runs || [];
+
+            if (runs.length) {
+                card.append(el("h4", "", "Recent runs"));
+
+                const list = el("div", "dag-list");
+
+                runs.forEach(run => {
+                    const item = el("article", "dag-item");
+                    item.append(
+                        el("strong", "", run.state || "Unknown"),
+                        el(
+                            "span",
+                            "muted",
+                            run.dag_run_id || "Unnamed run"
+                        ),
+                        el(
+                            "span",
+                            "muted",
+                            formatDate(run.start_date) || "Start time unavailable"
+                        )
+                    );
+                    list.append(item);
+                });
+
+                card.append(list);
+            }
+
+            container.append(card);
+        });
+
+        if (data.fetched_at_utc) {
+            container.append(
+                el(
+                    "p",
+                    "muted",
+                    "Airflow data fetched: " + formatDate(data.fetched_at_utc)
+                )
+            );
+        }
+    }
+
+
+    async function loadPipeline() {
+        const status = document.getElementById("status");
+        const refreshButton = document.getElementById("refresh");
+
+        refreshButton.disabled = true;
+        status.textContent = "Refreshing from local dataset metadata…";
+
+        try {
+            const response = await fetch("/api/pipeline", {cache: "no-store"});
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            pipelineData = await response.json();
+
+            document.getElementById("layers").textContent =
+                `${pipelineData.summary.layers_found} / 3`;
+            document.getElementById("datasets").textContent =
+                fmt(pipelineData.summary.datasets_found);
+            document.getElementById("errors").textContent =
+                fmt(pipelineData.summary.parquet_read_errors);
+            document.getElementById("dags").textContent =
+                fmt(pipelineData.airflow.dag_files.length);
+            document.getElementById("generated").textContent =
+                "Metadata checked: " + formatDate(pipelineData.generated_at_utc);
+
+            renderLayers();
+            renderDatasets();
+            renderAirflow();
+            renderAirflowRuns();
+
+            status.textContent = "Dataset metadata refreshed successfully.";
+        } catch (error) {
+            console.error(error);
+            status.textContent = "Could not load pipeline data. Check the server.";
+        } finally {
+            refreshButton.disabled = false;
+        }
+    }
+
+    document.getElementById("refresh").addEventListener("click", loadPipeline);
+    document.getElementById("layer-filter").addEventListener("change", renderDatasets);
+
+    loadPipeline();
+</script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Episode Explorer | Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/episodes.css">
+</head>
+<body>
+    <div class="page">
+        <header class="site-header">
+            <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+            <nav class="site-nav">
+                <a href="/">Home</a>
+                <a href="/dashboard">Analytics</a>
+                <a class="active" href="/episodes">Episode Explorer</a>
+                <a href="/knowledge-graph">Knowledge Graph</a>
+                <a href="/topics">Topic Insights</a>
+                <a href="/pipeline">Pipeline Monitor</a>
+            </nav>
+        </header>
+
+        <section class="hero">
+            <p class="eyebrow">EXPLORE THE CONVERSATION</p>
+            <h1>Episode Explorer</h1>
+            <p>Discover episodes and explore their transcripts, one segment at a time.</p>
+        </section>
+
+        <main class="explorer">
+            <aside class="episode-panel">
+                <h2>Episodes <span id="episode-count">Loading…</span></h2>
+                <input id="episode-search" type="search"
+                       placeholder="Search title or guest…">
+                <div id="episode-list" class="episode-list">
+                    <p class="muted">Loading episodes…</p>
+                </div>
+                <div class="list-pagination">
+                    <button id="previous-episodes" disabled>Previous</button>
+                    <span id="episode-page">Page 1</span>
+                    <button id="next-episodes" disabled>Next</button>
+                </div>
+            </aside>
+
+            <section class="transcript-panel">
+                <div id="episode-details" class="episode-details">
+                    <p class="muted">Select an episode to explore its transcript.</p>
+                </div>
+
+                <div id="transcript-area" hidden>
+                    <div class="transcript-toolbar">
+                        <div>
+                            <h2>Transcript</h2>
+                            <p id="segment-count" class="muted"></p>
+                        </div>
+                        <input id="segment-search" type="search"
+                               placeholder="Find words in this transcript…">
+                    </div>
+
+                    <div id="transcript-list" class="transcript-list"></div>
+
+                    <div class="transcript-pagination">
+                        <button id="previous-segments" disabled>Previous segments</button>
+                        <span id="segment-page">Page 1</span>
+                        <button id="next-segments" disabled>Next segments</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <span>Podcast Intelligence · Episode Explorer</span>
+            <span>Transcript data from the Silver layer</span>
+        </footer>
+    </div>
+
+    <script>
+        const episodeSearch = document.getElementById("episode-search");
+        const episodeList = document.getElementById("episode-list");
+        const episodeCount = document.getElementById("episode-count");
+        const episodePageLabel = document.getElementById("episode-page");
+        const previousEpisodes = document.getElementById("previous-episodes");
+        const nextEpisodes = document.getElementById("next-episodes");
+
+        const episodeDetails = document.getElementById("episode-details");
+        const transcriptArea = document.getElementById("transcript-area");
+        const transcriptList = document.getElementById("transcript-list");
+        const segmentSearch = document.getElementById("segment-search");
+        const segmentCount = document.getElementById("segment-count");
+        const segmentPageLabel = document.getElementById("segment-page");
+        const previousSegments = document.getElementById("previous-segments");
+        const nextSegments = document.getElementById("next-segments");
+
+        const EPISODES_PER_PAGE = 20;
+        const SEGMENTS_PER_PAGE = 50;
+
+        let episodeOffset = 0;
+        let episodeTotal = 0;
+        let selectedEpisode = null;
+        let segmentOffset = 0;
+        let segmentTotal = 0;
+        let searchTimer = null;
+
+        function makeElement(tag, className, text) {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            if (text !== undefined) element.textContent = text;
+            return element;
+        }
+
+        async function loadEpisodes(reset = false) {
+            if (reset) episodeOffset = 0;
+
+            const params = new URLSearchParams({
+                limit: String(EPISODES_PER_PAGE),
+                offset: String(episodeOffset)
+            });
+
+            const query = episodeSearch.value.trim();
+            if (query) params.set("q", query);
+
+            episodeList.replaceChildren(makeElement("p", "muted", "Loading episodes…"));
+
+            try {
+                const response = await fetch(`/api/episodes?${params}`);
+                if (!response.ok) throw new Error("Episode request failed");
+
+                const data = await response.json();
+                episodeTotal = data.count;
+                episodeCount.textContent = `${episodeTotal} found`;
+                episodeList.replaceChildren();
+
+                if (!data.episodes.length) {
+                    episodeList.append(makeElement("p", "muted", "No matching episodes."));
+                }
+
+                data.episodes.forEach(episode => {
+                    const button = makeElement(
+                        "button",
+                        "episode-item" +
+                        (selectedEpisode?.episode_id === episode.episode_id ? " selected" : "")
+                    );
+
+                    button.type = "button";
+                    button.append(makeElement("strong", "", episode.title || "Untitled episode"));
+                    button.append(makeElement("span", "", episode.guest || "Guest not listed"));
+                    button.append(makeElement("small", "", `Episode #${episode.episode_id}`));
+                    button.addEventListener("click", () => selectEpisode(episode));
+                    episodeList.append(button);
+                });
+
+                const page = Math.floor(episodeOffset / EPISODES_PER_PAGE) + 1;
+                const pages = Math.max(1, Math.ceil(episodeTotal / EPISODES_PER_PAGE));
+                episodePageLabel.textContent = `Page ${page} of ${pages}`;
+                previousEpisodes.disabled = episodeOffset === 0;
+                nextEpisodes.disabled = episodeOffset + EPISODES_PER_PAGE >= episodeTotal;
+
+            } catch (error) {
+                console.error(error);
+                episodeList.replaceChildren(
+                    makeElement("p", "error", "Could not load episodes. Check the server.")
+                );
+            }
+        }
+
+        async function selectEpisode(episode) {
+            selectedEpisode = episode;
+            segmentOffset = 0;
+            segmentSearch.value = "";
+
+            episodeDetails.replaceChildren();
+            episodeDetails.append(makeElement("p", "eyebrow", `EPISODE #${episode.episode_id}`));
+            episodeDetails.append(makeElement("h2", "", episode.title || "Untitled episode"));
+            episodeDetails.append(makeElement("p", "guest-name", `Guest: ${episode.guest || "Not listed"}`));
+
+            const note = makeElement(
+                "p",
+                "transcript-note",
+                "Transcript timestamps show where each segment begins and ends. Audio playback is not available because this dataset contains transcript text, not audio files."
+            );
+            episodeDetails.append(note);
+
+            transcriptArea.hidden = false;
+            await loadEpisodes(false);
+            await loadSegments();
+        }
+
+        async function loadSegments() {
+            if (!selectedEpisode) return;
+
+            const params = new URLSearchParams({
+                limit: String(SEGMENTS_PER_PAGE),
+                offset: String(segmentOffset)
+            });
+
+            const query = segmentSearch.value.trim();
+            if (query) params.set("q", query);
+
+            transcriptList.replaceChildren(makeElement("p", "muted", "Loading transcript…"));
+
+            try {
+                const response = await fetch(
+                    `/api/episodes/${selectedEpisode.episode_id}/segments?${params}`
+                );
+                if (!response.ok) throw new Error("Transcript request failed");
+
+                const data = await response.json();
+                segmentTotal = data.count;
+                segmentCount.textContent = `${segmentTotal.toLocaleString()} matching segments`;
+                transcriptList.replaceChildren();
+
+                if (!data.segments.length) {
+                    transcriptList.append(
+                        makeElement("p", "muted", "No transcript segments match your search.")
+                    );
+                }
+
+                data.segments.forEach(segment => {
+                    const card = makeElement("article", "segment-card");
+                    const timestamp = makeElement(
+                        "span",
+                        "timestamp",
+                        `${segment.start || "—"} – ${segment.end || "—"}`
+                    );
+                    card.append(timestamp);
+                    card.append(makeElement("p", "segment-text", segment.text || ""));
+                    transcriptList.append(card);
+                });
+
+                const page = Math.floor(segmentOffset / SEGMENTS_PER_PAGE) + 1;
+                const pages = Math.max(1, Math.ceil(segmentTotal / SEGMENTS_PER_PAGE));
+                segmentPageLabel.textContent = `Page ${page} of ${pages}`;
+                previousSegments.disabled = segmentOffset === 0;
+                nextSegments.disabled = segmentOffset + SEGMENTS_PER_PAGE >= segmentTotal;
+
+            } catch (error) {
+                console.error(error);
+                transcriptList.replaceChildren(
+                    makeElement("p", "error", "Could not load transcript segments.")
+                );
+            }
+        }
+
+        episodeSearch.addEventListener("input", () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => loadEpisodes(true), 250);
+        });
+
+        previousEpisodes.addEventListener("click", () => {
+            episodeOffset = Math.max(0, episodeOffset - EPISODES_PER_PAGE);
+            loadEpisodes();
+        });
+
+        nextEpisodes.addEventListener("click", () => {
+            episodeOffset += EPISODES_PER_PAGE;
+            loadEpisodes();
+        });
+
+        segmentSearch.addEventListener("input", () => {
+            clearTimeout(searchTimer);
+            segmentOffset = 0;
+            searchTimer = setTimeout(loadSegments, 250);
+        });
+
+        previousSegments.addEventListener("click", () => {
+            segmentOffset = Math.max(0, segmentOffset - SEGMENTS_PER_PAGE);
+            loadSegments();
+        });
+
+        nextSegments.addEventListener("click", () => {
+            segmentOffset += SEGMENTS_PER_PAGE;
+            loadSegments();
+        });
+
+        loadEpisodes();
+    </script>
+</body>
+</html>

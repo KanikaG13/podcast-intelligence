@@ -1,0 +1,55 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+airflow/.env
+**/application_default_credentials.json
+*.pem
+*.key
+
+# Python environments
+venv/
+.venv/
+de_env/
+__pycache__/
+*.py[cod]
+
+# Generated datasets and pipeline outputs
+data/
+backups/
+silver_backups/
+index/
+index_refresh/
+airflow/logs/
+airflow/plugins/
+
+# Generated files
+*.log
+*.bak
+*.backup
+*.yaml.backup*
+*.yml.backup*
+*.tmp
+*.crc
+.DS_Store
+Thumbs.db
+
+
+# Historical and temporary versions
+*.before_*
+*.pre_*
+*.bak_*
+*.backup_*
+*~
+*.old
+*.orig
+
+# Python cache directories
+**/__pycache__/
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+.ipynb_checkpoints/

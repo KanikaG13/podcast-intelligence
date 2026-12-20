@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ask the Podcast | Podcast Intelligence</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/ask.css">
+</head>
+<body>
+
+<header class="site-header">
+    <a class="brand" href="/">Podcast <span>Intelligence</span></a>
+
+    <button class="nav-toggle" id="nav-toggle"
+            type="button" aria-label="Toggle navigation"
+            aria-expanded="false">☰</button>
+
+    <nav class="site-nav" id="site-nav">
+        <a class="nav-link" href="/">Home</a>
+        <a class="nav-link" href="/dashboard">Analytics</a>
+        <a class="nav-link active" href="/ask">Ask the Podcast</a>
+        <a class="nav-link" href="/episodes">Episode Explorer</a>
+        <a class="nav-link" href="/knowledge-graph">Knowledge Graph</a>
+        <a class="nav-link" href="/topics">Topic Insights</a>
+        <a class="nav-link" href="/pipeline">Pipeline Monitor</a>
+    </nav>
+</header>
+
+<main class="ask-container">
+
+    <section class="ask-hero">
+        <p class="eyebrow">YOUR PODCAST KNOWLEDGE ASSISTANT</p>
+
+        <h1>Ask the <span>conversation.</span></h1>
+
+        <p class="ask-subtitle">
+            Explore ideas, understand discussions, and get
+            evidence-based answers from podcast transcripts.
+        </p>
+
+        <div class="ai-status">
+            <span class="status-dot"></span>
+            Powered by semantic retrieval and local AI
+        </div>
+    </section>
+
+    <section class="chat-section">
+
+        <div class="chat-heading">
+            <div>
+                <p class="eyebrow">ASK ANYTHING</p>
+                <h2>What would you like to discover?</h2>
+            </div>
+            <button id="clear-chat" class="clear-button" type="button">
+                Clear conversation
+            </button>
+        </div>
+
+        <div class="suggested-questions" id="suggested-questions">
+            <button type="button" class="question-chip">
+                What are applications of AI in healthcare?
+            </button>
+            <button type="button" class="question-chip">
+                How does sleep affect memory?
+            </button>
+            <button type="button" class="question-chip">
+                What is evolutionary computation?
+            </button>
+        </div>
+
+        <div id="chat-history" class="chat-history"
+             aria-live="polite"></div>
+
+        <form id="ask-form" class="ask-form">
+            <textarea
+                id="question-input"
+                placeholder="Ask a question about podcast conversations..."
+                minlength="2"
+                maxlength="1000"
+                rows="2"
+                required
+            ></textarea>
+
+            <div class="ask-form-bottom">
+                <span>Answers are grounded in retrieved transcript evidence.</span>
+                <button id="ask-button" type="submit">
+                    Ask Podcast ↗
+                </button>
+            </div>
+        </form>
+
+        <p id="ask-error" class="ask-error" role="alert"></p>
+
+    </section>
+
+    <section class="ask-info">
+        <div class="info-item">
+            <span class="info-icon">⌕</span>
+            <h3>Semantic retrieval</h3>
+            <p>Find relevant conversations using natural-language questions.</p>
+        </div>
+
+        <div class="info-item">
+            <span class="info-icon">✧</span>
+            <h3>Evidence-based answers</h3>
+            <p>Generate answers using retrieved podcast transcript segments.</p>
+        </div>
+
+        <div class="info-item">
+            <span class="info-icon">▤</span>
+            <h3>Source references</h3>
+            <p>Explore the episodes, guests and transcript evidence behind answers.</p>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    <span>Podcast Intelligence</span>
+    <span>Ask the Podcast · Powered by semantic search and local AI</span>
+</footer>
+
+<script>
+    const form = document.getElementById("ask-form");
+    const input = document.getElementById("question-input");
+    const askButton = document.getElementById("ask-button");
+    const chatHistory = document.getElementById("chat-history");
+    const errorMessage = document.getElementById("ask-error");
+    const clearButton = document.getElementById("clear-chat");
+
+    function createElement(tag, className, text) {
+        const element = document.createElement(tag);
+        element.className = className;
+
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+
+        return element;
+    }
+
+    function renderSources(sources, container) {
+        if (!sources || sources.length === 0) {
+            container.append(
+                createElement("p", "no-sources",
+                    "No transcript sources were returned.")
+            );
+            return;
+        }
+
+        const heading = createElement(
+            "h3", "sources-heading",
+            `Transcript evidence (${sources.length})`
+        );
+
+        container.append(heading);
+
+        sources.forEach((source, index) => {
+            const card = createElement("article", "source-card");
+
+            const header = createElement("div", "source-card-header");
+
+            const sourceLabel = createElement(
+                "span", "source-label",
+                `SOURCE ${source.source_id ?? index + 1}`
+            );
+
+            const timestamp = createElement(
+                "span", "source-time",
+                `${source.start || "Time unavailable"} – ${source.end || "Time unavailable"}`
+            );
+
+            header.append(sourceLabel, timestamp);
+
+            const title = createElement(
+                "h4", "source-title",
+                source.title || "Unknown episode"
+            );
+
+            const guest = createElement(
+                "p", "source-guest",
+                `Guest: ${source.guest || "Unknown guest"}`
+            );
+
+            const episode = createElement(
+                "p", "source-episode",
+                `Episode ID: ${source.episode_id ?? "Unavailable"}`
+            );
+
+            const details = document.createElement("details");
+            details.className = "transcript-details";
+
+            const summary = createElement(
+                "summary", "",
+                "View transcript evidence"
+            );
+
+            const transcript = createElement(
+                "div", "transcript-content"
+            );
+
+            if (Array.isArray(source.segments) && source.segments.length) {
+                source.segments.forEach(segment => {
+                    const segmentBlock = createElement(
+                        "p", "transcript-segment"
+                    );
+
+                    const segmentTime = createElement(
+                        "span", "segment-time",
+                        `${segment.start || ""} – ${segment.end || ""}`
+                    );
+
+                    const segmentText = createElement(
+                        "span", "segment-text",
+                        segment.text || ""
+                    );
+
+                    segmentBlock.append(segmentTime, segmentText);
+                    transcript.append(segmentBlock);
+                });
+            } else {
+                transcript.append(
+                    createElement(
+                        "p", "transcript-segment",
+                        "Transcript text is unavailable."
+                    )
+                );
+            }
+
+            details.append(summary, transcript);
+            card.append(header, title, guest, episode, details);
+            container.append(card);
+        });
+    }
+
+
+    async function renderRecommendations(question, sources, container) {
+        const section = createElement("section", "recommendations-container");
+
+        const heading = createElement(
+            "h3",
+            "sources-heading",
+            "Related Conversations"
+        );
+
+        section.append(heading);
+        section.append(
+            createElement("p", "recommendations-loading",
+                "Finding related podcast conversations...")
+        );
+
+        container.append(section);
+
+        try {
+            const params = new URLSearchParams({
+                q: question,
+                limit: "5"
+            });
+
+            const excludedEpisodes = [
+                ...new Set(
+                    (sources || [])
+                        .map(source => source.episode_id)
+                        .filter(id => id !== undefined && id !== null)
+                )
+            ];
+
+            excludedEpisodes.forEach(id => {
+                params.append("exclude_episode_ids", id);
+            });
+
+            const response = await fetch(
+                `/api/recommendations?${params.toString()}`
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to load recommendations.");
+            }
+
+            const data = await response.json();
+            section.replaceChildren(heading);
+
+            if (!data.recommendations?.length) {
+                section.append(
+                    createElement("p", "no-sources",
+                        "No related conversations found.")
+                );
+                return;
+            }
+
+            data.recommendations.forEach(item => {
+                const card = createElement("article", "source-card");
+
+                const title = createElement(
+                    "h4",
+                    "source-title",
+                    item.title || "Unknown episode"
+                );
+
+                const guest = createElement(
+                    "p",
+                    "source-guest",
+                    `Guest: ${item.guest || "Unknown guest"}`
+                );
+
+                const timestamp = createElement(
+                    "p",
+                    "source-time",
+                    `${item.start || "Time unavailable"} – ${item.end || "Time unavailable"}`
+                );
+
+                const excerpt = createElement(
+                    "p",
+                    "transcript-segment",
+                    item.excerpt || "No transcript excerpt available."
+                );
+
+                const similarity = createElement(
+                    "p",
+                    "source-episode",
+                    `Relevance score: ${item.similarity ?? "N/A"}`
+                );
+
+                card.append(title, guest, timestamp, excerpt, similarity);
+                section.append(card);
+            });
+
+        } catch (error) {
+            section.replaceChildren(
+                heading,
+                createElement(
+                    "p",
+                    "no-sources",
+                    "Related conversations are temporarily unavailable."
+                )
+            );
+
+            console.error("Recommendation error:", error);
+        }
+    }
+
+    function renderResponse(data, question) {
+        const result = createElement("article", "answer-result");
+
+        const answerHeader = createElement(
+            "div", "answer-header", "AI GENERATED ANSWER"
+        );
+
+        const answerText = createElement(
+            "p", "answer-text", data.answer || "No answer was generated."
+        );
+
+        const sourcesContainer = createElement(
+            "div", "sources-container"
+        );
+
+        renderSources(data.sources, sourcesContainer);
+
+        result.append(answerHeader, answerText, sourcesContainer);
+        chatHistory.append(result);
+
+        renderRecommendations(question, data.sources, result);
+    }
+
+
+    async function askQuestion(question) {
+        const cleanQuestion = question.trim();
+
+        if (cleanQuestion.length < 2) {
+            errorMessage.textContent =
+                "Please enter at least two characters.";
+            return;
+        }
+
+        errorMessage.textContent = "";
+        askButton.disabled = true;
+        askButton.textContent = "Thinking...";
+
+        const userMessage = createElement(
+            "div", "user-message", cleanQuestion
+        );
+
+        chatHistory.append(userMessage);
+
+        const loading = createElement(
+            "div", "loading-message",
+            "Searching transcripts and generating an answer..."
+        );
+
+        chatHistory.append(loading);
+        loading.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+        input.value = "";
+
+        try {
+            const response = await fetch("/api/ask", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    question: cleanQuestion,
+                    top_k: 3,
+                    topic: null
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || `Request failed (${response.status})`
+                );
+            }
+
+            loading.remove();
+            renderResponse(data,cleanQuestion);
+
+        } catch (error) {
+            loading.remove();
+
+            const errorCard = createElement(
+                "div", "request-error",
+                error.message || "Unable to generate an answer."
+            );
+
+            chatHistory.append(errorCard);
+            console.error("Ask the Podcast error:", error);
+
+        } finally {
+            askButton.disabled = false;
+            askButton.textContent = "Ask Podcast ↗";
+        }
+    }
+
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        askQuestion(input.value);
+    });
+
+    document.querySelectorAll(".question-chip").forEach(button => {
+        button.addEventListener("click", () => {
+            input.value = button.textContent.trim();
+            askQuestion(input.value);
+        });
+    });
+
+    clearButton.addEventListener("click", () => {
+        chatHistory.replaceChildren();
+        errorMessage.textContent = "";
+    });
+
+    const navToggle = document.getElementById("nav-toggle");
+    const siteNav = document.getElementById("site-nav");
+
+    navToggle.addEventListener("click", () => {
+        const expanded = navToggle.getAttribute("aria-expanded") === "true";
+        navToggle.setAttribute("aria-expanded", String(!expanded));
+        siteNav.classList.toggle("open");
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,119 @@
+x-airflow-common:
+  &airflow-common
+
+  build:
+    context: ..
+    dockerfile: airflow/Dockerfile
+
+  environment:
+    &airflow-common-env
+
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${POSTGRES_PASSWORD}@postgres/airflow
+
+    AIRFLOW__CORE__FERNET_KEY: ''
+
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: 'http://airflow-webserver:8080/execution/'
+
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET}
+
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW__API__SECRET_KEY}
+
+    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
+
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
+
+    GOOGLE_APPLICATION_CREDENTIALS: /tmp/application_default_credentials.json
+
+    GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+
+    _PIP_ADDITIONAL_REQUIREMENTS: ''
+
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./config:/opt/airflow/config
+    - ./plugins:/opt/airflow/plugins
+    - ../scripts:/opt/podcast-intelligence/scripts
+    - ../data:/opt/podcast-intelligence/data
+    - ../config:/opt/podcast-intelligence/config
+    - ../sql:/opt/podcast-intelligence/sql
+    - ../app:/opt/podcast-intelligence/app
+    - ../index_refresh:/opt/podcast-intelligence/index_refresh
+    - ${GOOGLE_APPLICATION_CREDENTIALS_HOST}:/tmp/application_default_credentials.json:ro
+    - podcast_silver_backups:/opt/podcast-intelligence/silver_backups
+
+  user: "50000:0"
+
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+
+services:
+
+  postgres:
+    image: postgres:16
+
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: airflow
+
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+    restart: "no"
+
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: unless-stopped
+
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    restart: unless-stopped
+
+
+  airflow-triggerer:
+    <<: *airflow-common
+    command: triggerer
+    restart: unless-stopped
+
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+
+volumes:
+  postgres-db-volume:
+  podcast_silver:
+  podcast_silver_backups:
