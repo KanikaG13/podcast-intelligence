@@ -1,97 +1,259 @@
 
+/* =========================================
+   GUEST COMPARISON – PAGE LAYOUT
+========================================= */
+
+.page {
+    width: min(1440px, calc(100% - 64px));
+    margin: 0 auto;
+}
+
+.hero {
+    padding: 65px 0 45px;
+}
+
+.hero h1 {
+    font-size: clamp(2.3rem, 5vw, 3.6rem);
+}
+
+.hero > p:last-child {
+    max-width: 650px;
+    margin: 15px auto 0;
+    color: var(--muted);
+}
+
+/* =========================================
+   SHARED PANELS
+========================================= */
+
+.panel {
+    min-width: 0;
+    padding: 25px;
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    background: linear-gradient(145deg, #151522, #101019);
+    box-shadow: 0 12px 35px rgb(0 0 0 / 12%);
+}
+
+.panel h2 {
+    margin: 0 0 10px;
+    color: var(--text);
+    font-size: 1.15rem;
+    letter-spacing: -0.025em;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+/* =========================================
+   GUEST SELECTION
+========================================= */
+
+.selection-panel {
+    max-width: 900px;
+    margin: 0 auto 35px;
+    padding: 32px;
+    text-align: center;
+}
+
+.selection-panel > p {
+    margin: 5px 0;
+}
+
 .guest-selectors {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr);
+    gap: 22px;
     align-items: end;
-    margin: 28px 0;
+    margin: 32px 0 25px;
 }
 
 .guest-field {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    text-align: left;
 }
 
 .guest-field label {
     color: #c4b5fd;
-    font-weight: 600;
+    font-size: 0.82rem;
+    font-weight: 700;
 }
 
 .guest-field select {
     width: 100%;
-    padding: 15px;
+    min-width: 0;
+    padding: 14px 16px;
     border: 1px solid #39334f;
-    border-radius: 10px;
+    border-radius: 11px;
+    outline: none;
     background: #171426;
     color: #f5f3ff;
-    font-size: 15px;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.guest-field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(167 139 250 / 12%);
 }
 
 .compare-symbol {
-    color: #a78bfa;
-    font-weight: 800;
-    padding-bottom: 14px;
+    display: grid;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    margin: 0 auto 2px;
+    border: 1px solid #514071;
+    border-radius: 50%;
+    background: #241b39;
+    color: #c4b5fd;
+    font-size: 0.85rem;
+    font-weight: 900;
 }
 
 #compare-button {
-    padding: 13px 28px;
-    border: none;
-    border-radius: 9px;
-    background: linear-gradient(135deg, #7c3aed, #5b21b6);
+    padding: 13px 30px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #8b5cf6, #6d28d9);
     color: white;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-#compare-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+    font-size: 0.9rem;
+    font-weight: 750;
+    transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
 }
 
 #compare-button:hover:not(:disabled) {
-    transform: translateY(-1px);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgb(139 92 246 / 25%);
 }
+
+#compare-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#compare-status {
+    min-height: 24px;
+    margin: 16px 0 0;
+    font-size: 0.82rem;
+}
+
+/* =========================================
+   KPI CARDS
+========================================= */
+
+#comparison-results {
+    margin-top: 35px;
+}
+
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.kpis .panel {
+    display: flex;
+    min-height: 145px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+}
+
+.kpis span {
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.kpis strong {
+    color: #c4b5fd;
+    font-size: clamp(1.7rem, 3vw, 2.25rem);
+    line-height: 1.2;
+}
+
+.kpis small {
+    color: #85839a;
+    font-size: 0.76rem;
+}
+
+/* =========================================
+   GUEST PROFILES
+========================================= */
 
 .guest-profiles,
 .comparison-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px;
-    margin: 24px 0;
+    margin: 25px 0;
 }
 
 .guest-profiles .panel,
 .comparison-grid .panel {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
+.guest-profiles .panel > h2 {
+    padding-bottom: 15px;
+    border-bottom: 1px solid var(--border);
+    color: #c4b5fd;
+    font-size: 1.25rem;
+}
+
+#comparison-results h3 {
+    margin: 22px 0 12px;
+    font-size: 0.92rem;
+    color: #ddd6fe;
+}
+
+/* Episode cards */
+
 .profile-episode {
-    padding: 12px;
-    margin: 10px 0;
+    margin: 11px 0;
+    padding: 15px;
     border: 1px solid #39334f;
-    border-radius: 9px;
-    background: rgba(124, 58, 237, 0.06);
+    border-radius: 11px;
+    background: rgb(124 58 237 / 6%);
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.profile-episode:hover {
+    border-color: #68539a;
+    background: rgb(124 58 237 / 10%);
 }
 
 .profile-episode h3 {
-    margin: 0 0 6px;
-    font-size: 15px;
+    margin: 0 0 7px !important;
+    color: #eee9ff;
+    font-size: 0.88rem !important;
+    line-height: 1.5;
 }
 
-.profile-episode small,
-.muted {
-    color: #a5a0b5;
+.profile-episode small {
+    color: var(--muted);
+    font-size: 0.74rem;
 }
+
+/* =========================================
+   TOPICS AND ENTITIES
+========================================= */
 
 .topic-item,
 .entity-item {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
     align-items: center;
-    padding: 11px 0;
-    border-bottom: 1px solid rgba(148, 130, 190, 0.16);
+    gap: 15px;
+    padding: 13px 2px;
+    border-bottom: 1px solid rgb(148 130 190 / 13%);
+    font-size: 0.84rem;
 }
 
 .topic-item:last-child,
@@ -101,45 +263,122 @@
 
 .topic-item span,
 .entity-item span {
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .topic-score {
+    flex-shrink: 0;
     color: #c4b5fd;
-    font-size: 13px;
+    font-size: 0.78rem;
+    font-weight: 700;
     white-space: nowrap;
 }
 
 .entity-type {
+    flex-shrink: 0;
     color: #a78bfa;
-    font-size: 12px;
-    white-space: nowrap;
+    font-size: 0.73rem;
+    text-align: right;
 }
+
+/* =========================================
+   TOPIC COMPARISON CHART
+========================================= */
 
 .chart-container {
     position: relative;
-    height: 340px;
-    margin-top: 20px;
+    width: 100%;
+    height: 390px;
+    margin-top: 25px;
 }
 
-#comparison-results {
-    margin-top: 28px;
+canvas {
+    max-width: 100%;
 }
 
-#comparison-results h3 {
-    margin-top: 20px;
+#comparison-results > .panel {
+    margin: 25px 0;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1050px) {
+    .page {
+        width: min(100% - 40px, 900px);
+    }
+
+    .kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .site-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .site-nav {
+        justify-content: flex-start;
+    }
 }
 
 @media (max-width: 760px) {
-    .guest-selectors,
+    .guest-selectors {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .compare-symbol {
+        width: 40px;
+        height: 40px;
+    }
+
     .guest-profiles,
     .comparison-grid {
         grid-template-columns: 1fr;
     }
 
-    .compare-symbol {
-        text-align: center;
-        padding: 0;
+    .chart-container {
+        height: 320px;
+    }
+}
+
+@media (max-width: 520px) {
+    .page {
+        width: calc(100% - 28px);
+    }
+
+    .hero {
+        padding: 45px 0 30px;
+    }
+
+    .selection-panel {
+        padding: 22px 17px;
+    }
+
+    .panel {
+        padding: 19px;
+    }
+
+    .kpis {
+        grid-template-columns: 1fr 1fr;
+        gap: 11px;
+    }
+
+    .kpis .panel {
+        min-height: 125px;
+        padding: 15px;
+    }
+
+    .kpis strong {
+        font-size: 1.55rem;
+    }
+
+    .entity-item,
+    .topic-item {
+        align-items: flex-start;
     }
 
     .chart-container {

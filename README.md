@@ -508,6 +508,8 @@ podcast-intelligence/
 │
 ├── app/
 │   ├── static/
+│   │   ├── css/
+│   │   └── js/
 │   ├── templates/
 │   ├── analytics.py
 │   ├── build_index.py
@@ -524,13 +526,17 @@ podcast-intelligence/
 │   └── entity_corrections.csv
 │
 ├── docs/
+│   ├── screenshots/
+│   ├── bigquery_design.md
 │   ├── bronze_layer.md
 │   ├── bronze_schema.md
 │   ├── data_dictionary.md
 │   ├── data_quality_report.md
 │   ├── dataset_summary.md
 │   ├── entity_candidates.md
-│   └── project_scope.md
+│   ├── project_architecture.md
+│   ├── project_scope.md
+│   └── project_structure.md
 │
 ├── scripts/
 │   ├── download_dataset.py
@@ -565,7 +571,39 @@ podcast-intelligence/
 └── README.md
 ```
 
-**Note:** Generated datasets, local indexes, credentials, virtual environments, logs, and backup files are excluded from Git.
+**Note:** This tree highlights the main project files. Supporting scripts and generated files are not shown. Generated datasets, local indexes, credentials, virtual environments, logs, and backup files are excluded from Git.
+
+## 🖥️ Application Screenshots
+
+The following screenshots showcase the main features of the Podcast Intelligence platform.
+
+### Home
+![Home Dashboard](docs/screenshots/home.png)
+![Home Dashboard - Additional View](docs/screenshots/home_1.png)
+
+### Analytics Dashboard
+![Analytics Dashboard](docs/screenshots/analytics.png)
+
+### Ask the Podcast
+![Ask the Podcast](docs/screenshots/ask.png)
+![Ask the Podcast - Additional View](docs/screenshots/ask_1.png)
+
+### Episode Explorer
+![Episode Explorer](docs/screenshots/episode.png)
+![Episode Explorer - Additional View](docs/screenshots/episode_1.png)
+
+### Knowledge Graph
+![Knowledge Graph](docs/screenshots/knowledge.png)
+
+### Topic Insights
+![Topic Insights](docs/screenshots/topic.png)
+
+### Guest Comparison
+![Guest Comparison](docs/screenshots/guest.png)
+![Guest Comparison - Additional View](docs/screenshots/guest_1.png)
+
+### Pipeline Monitor
+![Pipeline Monitor](docs/screenshots/pipeline.png)
 
 ## 🚀 Installation & Setup
 
@@ -924,17 +962,20 @@ The Airflow Docker image also installs CPU-only PyTorch, OpenJDK 17, and FFmpeg.
 
 ## 📚 Project Documentation
 
-Supporting documentation is available in the `docs/` directory.
+Supporting technical documentation is available in the `docs/` directory.
 
 | Document | Description |
 |---|---|
-| `bronze_layer.md` | Bronze layer details |
-| `bronze_schema.md` | Bronze dataset schema |
-| `data_dictionary.md` | Dataset fields and definitions |
-| `data_quality_report.md` | Data quality findings |
-| `dataset_summary.md` | Dataset overview |
-| `entity_candidates.md` | Entity candidate information |
-| `project_scope.md` | Project scope and objectives |
+| [BigQuery Design](docs/bigquery_design.md) | BigQuery dataset, dimensional model, fact tables, and BI views |
+| [Project Architecture](docs/project_architecture.md) | High-level architecture and data flow across the platform |
+| [Project Structure](docs/project_structure.md) | Explanation of the repository structure and main directories |
+| [Bronze Layer](docs/bronze_layer.md) | Bronze layer details |
+| [Bronze Schema](docs/bronze_schema.md) | Bronze dataset schema |
+| [Data Dictionary](docs/data_dictionary.md) | Dataset fields and definitions |
+| [Data Quality Report](docs/data_quality_report.md) | Data quality findings |
+| [Dataset Summary](docs/dataset_summary.md) | Dataset overview |
+| [Entity Candidates](docs/entity_candidates.md) | Entity candidate information |
+| [Project Scope](docs/project_scope.md) | Project scope and objectives |
 
 ## 📌 Project Status
 
